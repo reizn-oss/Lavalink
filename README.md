@@ -57,3 +57,45 @@ connections.` — once you see that, `/play` should work, including
 `open.spotify.com/album/...`, `/playlist/...`, `/track/...`, and
 `music.apple.com/...` links straight in `/play`, no extra bot-side code
 needed for those.
+
+## Known limitations as of Aug 1 2026 testing
+
+**Spotify playlists specifically return 401 "Valid user authentication
+required."** This is a real Spotify API restriction (Feb 2026) on reading
+playlist contents with an app's Client ID/Secret — it does *not* affect
+albums or individual tracks, only playlists. Fix: LavaSrc supports
+authenticating as a real logged-in Spotify user instead
+(`plugins.lavasrc.spotify.spDc` in `application.yml`, using your own
+account's `sp_dc` browser cookie). Ask me if you want this set up — it
+works, but ties resolution to your personal account's session, and that
+cookie can expire and need refreshing periodically.
+
+**YouTube rejects every unauthenticated client** ("This video requires
+login" / "Sign in to confirm you're not a bot") from this Render
+instance. This is YouTube's normal anti-bot check, not a bug. SoundCloud
+is the working default for now (see `MUSIC_SEARCH_PLATFORM` in the bot's
+`.env.example`) — but SoundCloud has also intermittently failed in
+earlier testing, so neither source is 100% guaranteed reliable on its
+own right now. The real fix for YouTube specifically is OAuth:
+
+### One-time YouTube OAuth setup
+1. Deploy with the current `application.yml` as-is (`oauth.enabled: true`,
+   `skipInitialization: false`, empty `refreshToken`).
+2. Watch this service's **Logs** right after it boots. Within a minute or
+   two you should see a message with a URL (`google.com/device` or
+   similar) and a short code.
+3. On any browser (phone's fine), go to that URL, log into any Google
+   account you're comfortable using for this (doesn't need YouTube
+   Premium or anything special), enter the code.
+4. Back in the logs, a `refreshToken` value will be printed after you
+   approve it. Copy that whole string.
+5. On this Render service's **Environment** tab, add:
+   `YOUTUBE_REFRESH_TOKEN` = the value from step 4.
+6. In `application.yml`, change `skipInitialization: false` to `true`
+   (so it doesn't try to re-run the device flow every boot).
+7. Commit, push, redeploy.
+
+After this, YouTube should stop hitting the bot-detection wall. If it
+still does, that specific Google account may need a few hours of "aging"
+after first login before YouTube trusts it for this — this is a known
+quirk, not a setup mistake.

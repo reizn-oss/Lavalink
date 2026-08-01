@@ -72,15 +72,30 @@ plugins:
       - WEB
       - ANDROID_VR
       - TVHTML5_SIMPLY
+    oauth:
+      # This is the actual, sanctioned fix for "This video requires
+      # login" / "Sign in to confirm you're not a bot" — every
+      # unauthenticated client type got that wall in testing on this
+      # Render instance (Aug 1 2026 logs), which is YouTube's normal
+      # anti-bot check, not a misconfiguration. OAuth device-code login
+      # (the same mechanism as signing a TV/game console into an app) is
+      # how the plugin is designed to get past it — see
+      # lavalink-server/README.md for the one-time setup steps.
+      enabled: true
+      # First deploy: leave this as false and refreshToken empty, watch
+      # this service's logs for a one-time device code + URL, complete
+      # it in a browser, then copy the refreshToken that appears in the
+      # logs into YOUTUBE_REFRESH_TOKEN below and flip this to true.
+      skipInitialization: false
+      refreshToken: "${YOUTUBE_REFRESH_TOKEN:}"
   lavasrc:
     providers:
-      # Spotify/Apple Music can only ever give metadata (track/artist
-      # names) — actual audio has to come from somewhere else. YouTube
-      # tried first since SoundCloud's stream delivery is currently
-      # broken (every track 404ing as of Aug 1 2026 testing); SoundCloud
-      # kept as a second attempt in case that recovers on its own later.
-      - "ytsearch:%QUERY%"
+      # Reordered: SoundCloud actually succeeded in testing (Aug 1 2026
+      # logs) while every YouTube client hit the bot-detection wall
+      # above — so SoundCloud goes first until YouTube OAuth is set up,
+      # then either order is fine once that wall is gone.
       - "scsearch:%QUERY%"
+      - "ytsearch:%QUERY%"
     sources:
       spotify: true
       applemusic: true
